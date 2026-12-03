@@ -354,7 +354,8 @@
     const g = $('#grid7'), e = $('#galat7'); g.innerHTML = ''; e.hidden = true;
     try {
       const h = await (await fetch(API_URL + '?aksi=kartu&kode=' + encodeURIComponent($('#kode').value))).json();
-      if (!h.ok) throw new Error(h.error || 'gagal');
+      if (!h.ok) throw new Error('kode');
+      if (!h.kartu) throw new Error('lama');
       if (!h.kartu.length) { e.textContent = 'Belum ada kartu ucapan.'; e.hidden = false; }
       h.kartu.forEach((f) => {
         const fig = document.createElement('figure');
@@ -365,7 +366,12 @@
         u.href = 'https://drive.google.com/uc?export=download&id=' + f.id;
         fig.append(a, u); g.appendChild(fig);
       });
-    } catch (err) { e.textContent = 'Tidak bisa dibuka. Cek kodenya.'; e.hidden = false; }
+    } catch (err) {
+      e.textContent = err.message === 'kode' ? 'Kode salah.'
+        : err.message === 'lama' ? 'Backend belum diperbarui. Deploy Versi baru di Apps Script.'
+        : 'Tidak bisa terhubung. Coba lagi.';
+      e.hidden = false;
+    }
   });
 </script>
 </body>
