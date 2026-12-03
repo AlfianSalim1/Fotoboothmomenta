@@ -25,7 +25,7 @@
   .langkah { color:var(--muted); font-size:.9rem; margin:0 0 4px; }
   .sub { color:var(--muted); margin:0 0 20px; }
   label { display:block; font-size:.9rem; color:var(--muted); margin-bottom:6px; }
-  input[type=text], textarea { width:100%; padding:13px 16px; font:inherit; color:var(--ink); background:transparent; border:1px solid var(--line); border-radius:12px; }
+  input[type=text], input[type=password], textarea { width:100%; padding:13px 16px; font:inherit; color:var(--ink); background:transparent; border:1px solid var(--line); border-radius:12px; }
   textarea { min-height:120px; resize:vertical; }
   .btn { display:flex; align-items:center; justify-content:center; gap:10px; width:100%; padding:16px; margin-top:12px; font:inherit; font-weight:600; font-size:1.05rem; border-radius:999px; cursor:pointer; border:2px solid var(--ink); background:var(--ink); color:var(--mist); text-decoration:none; }
   .btn.kedua { background:transparent; color:var(--ink); border-color:var(--line); }
@@ -68,6 +68,7 @@
     <input type="text" id="nama" maxlength="30" autocomplete="name" placeholder="Nama kamu">
     <button class="btn" type="button" id="lanjut1">Selanjutnya</button>
     <button class="tautan" type="button" data-ke="s6">Lihat album tamu</button>
+    <button class="tautan" type="button" data-ke="s7">Khusus pengantin: kartu ucapan</button>
   </div>
 </div>
 
@@ -118,6 +119,12 @@
   <canvas id="hasil2" class="hasil" width="1000" height="1500"></canvas>
   <a class="btn" id="unduh" download="foto-alfian-iis.jpg">Unduh foto</a>
   <button class="btn kedua" type="button" id="bagikan">Bagikan</button>
+  <div id="kartuBlok" hidden>
+    <h2 style="margin-top:32px">Kartu ucapan</h2>
+    <p class="sub">Ucapanmu untuk Alfian &amp; Iis.</p>
+    <canvas id="kartu" class="hasil" width="1000" height="1500"></canvas>
+    <a class="btn kedua" id="unduhKartu" download="kartu-ucapan.jpg">Unduh kartu ucapan</a>
+  </div>
   <button class="btn kedua" type="button" data-ke="s6">Lihat album tamu</button>
 </div></div>
 
@@ -126,6 +133,17 @@
   <p class="sub" id="jumlah">Memuat…</p>
   <button class="btn kedua" type="button" id="muat" style="margin-top:0">Muat ulang</button>
   <div class="galeri" id="grid"></div>
+  <button class="tautan" type="button" data-ke="s1">Kembali ke awal</button>
+</div></div>
+
+<div class="layar" id="s7" hidden><div class="in">
+  <h2>Kartu ucapan</h2>
+  <p class="sub">Khusus pengantin. Masukkan kode untuk melihat semua kartu.</p>
+  <label for="kode">Kode pengantin</label>
+  <input type="password" id="kode" autocomplete="off">
+  <button class="btn" type="button" id="bukaKartu">Buka</button>
+  <p class="info" id="galat7" hidden></p>
+  <div class="galeri" id="grid7"></div>
   <button class="tautan" type="button" data-ke="s1">Kembali ke awal</button>
 </div></div>
 
@@ -248,6 +266,35 @@
     } catch (err) { /* abaikan */ }
   });
 
+  function bungkus(x, teks, maks) {
+    const b = []; let k = '';
+    teks.replace(/\s+/g, ' ').split(' ').forEach((w) => {
+      const t = k ? k + ' ' + w : w;
+      if (x.measureText(t).width > maks && k) { b.push(k); k = w; } else k = t;
+    });
+    if (k) b.push(k);
+    return b;
+  }
+  function gambarKartu(c, teks, nama, tema) {
+    const x = c.getContext('2d'), T = TEMA[tema];
+    x.fillStyle = T.bg; x.fillRect(0, 0, 1000, 1500);
+    x.textAlign = 'center'; x.fillStyle = T.fg;
+    x.font = '118px "Instrument Serif",Georgia,serif'; x.fillText(PASANGAN, 500, 170);
+    x.fillStyle = GOLD; x.fillRect(440, 215, 120, 3);
+    x.font = '600 28px Figtree,system-ui,sans-serif'; x.fillText(TANGGAL || 'Ucapan & Doa', 500, 270);
+    x.fillStyle = T.fg;
+    let fs = 62, b = [];
+    for (; fs >= 30; fs -= 4) {
+      x.font = fs + 'px "Instrument Serif",Georgia,serif';
+      b = bungkus(x, teks, 800);
+      if (b.length * fs * 1.35 <= 820) break;
+    }
+    const lh = fs * 1.35; let y = 760 - (b.length * lh) / 2 + fs;
+    b.forEach((l) => { x.fillText(l, 500, y); y += lh; });
+    x.font = '46px "Instrument Serif",Georgia,serif'; x.fillStyle = GOLD;
+    x.fillText('Dari ' + nama, 500, 1330);
+  }
+
   function susun() {
     [$('#hasil')].forEach((c) => {
       const x = c.getContext('2d'); bingkai(x, st.n, st.tema);
@@ -261,13 +308,17 @@
     const tombol = $('#kirim'); tombol.disabled = true; tombol.textContent = 'Mengirim…'; $('#galat').hidden = true;
     try {
       const url = $('#hasil').toDataURL('image/jpeg', .88);
+      const teks = $('#ucapan').value.trim(), kc = $('#kartu');
+      if (teks) gambarKartu(kc, teks, st.nama, st.tema);
       const res = await fetch(API_URL, {
         method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify({ nama: st.nama, ucapan: $('#ucapan').value, data: url.split(',')[1] })
+        body: JSON.stringify({ nama: st.nama, ucapan: teks, data: url.split(',')[1], kartu: teks ? kc.toDataURL('image/jpeg', .88).split(',')[1] : '' })
       });
       const h = await res.json(); if (!h.ok) throw new Error(h.error || 'gagal');
       const c2 = $('#hasil2'); c2.getContext('2d').drawImage($('#hasil'), 0, 0);
       $('#unduh').href = c2.toDataURL('image/jpeg', .92);
+      $('#kartuBlok').hidden = !teks;
+      if (teks) $('#unduhKartu').href = kc.toDataURL('image/jpeg', .92);
       $('#ucapan').value = ''; tampil('s5');
     } catch (err) {
       $('#galat').textContent = 'Belum terkirim. Cek sinyal, lalu coba lagi.'; $('#galat').hidden = false;
@@ -298,6 +349,24 @@
     } catch (e) { $('#jumlah').textContent = 'Album belum bisa dimuat. Tekan Muat ulang.'; }
   }
   $('#muat').addEventListener('click', muatGaleri);
+
+  $('#bukaKartu').addEventListener('click', async () => {
+    const g = $('#grid7'), e = $('#galat7'); g.innerHTML = ''; e.hidden = true;
+    try {
+      const h = await (await fetch(API_URL + '?aksi=kartu&kode=' + encodeURIComponent($('#kode').value))).json();
+      if (!h.ok) throw new Error(h.error || 'gagal');
+      if (!h.kartu.length) { e.textContent = 'Belum ada kartu ucapan.'; e.hidden = false; }
+      h.kartu.forEach((f) => {
+        const fig = document.createElement('figure');
+        const a = document.createElement('a'); a.href = 'https://drive.google.com/file/d/' + f.id + '/view'; a.target = '_blank'; a.rel = 'noopener';
+        const img = document.createElement('img'); img.loading = 'lazy'; img.alt = 'Kartu ucapan'; img.src = 'https://drive.google.com/thumbnail?id=' + f.id + '&sz=w480';
+        a.appendChild(img);
+        const u = document.createElement('a'); u.className = 'unduh'; u.textContent = 'Unduh'; u.target = '_blank'; u.rel = 'noopener';
+        u.href = 'https://drive.google.com/uc?export=download&id=' + f.id;
+        fig.append(a, u); g.appendChild(fig);
+      });
+    } catch (err) { e.textContent = 'Tidak bisa dibuka. Cek kodenya.'; e.hidden = false; }
+  });
 </script>
 </body>
 </html>
