@@ -2264,6 +2264,17 @@
 
   // ---- Kirim Semua (Foto + Kartu Teks + VN) ----
   $('#kirim').addEventListener('click', async () => {
+    if (mediaRecorder && mediaRecorder.state === 'recording') {
+      await new Promise((resolve) => {
+        const prevOnStop = mediaRecorder.onstop;
+        mediaRecorder.onstop = (ev) => {
+          if (typeof prevOnStop === 'function') prevOnStop(ev);
+          resolve();
+        };
+        stopRekam();
+      });
+    }
+
     const teks = $('#ucapan').value.trim();
     const adaFoto = st.mode === 'booth' && st.shots.length > 0;
     const adaVn = Boolean(st.vnBlob);
@@ -2313,6 +2324,9 @@
 
       const h = await res.json();
       if (!h.ok) throw new Error(h.error || 'gagal');
+      if ((teks || adaVn) && !('idVn' in h)) {
+        throw new Error('Backend Apps Script masih versi lama. Update Code.gs lalu Deploy > Versi baru.');
+      }
 
       $('#fotoBlok5').hidden = !adaFoto;
       if (adaFoto) {
@@ -2714,12 +2728,15 @@
     try {
       const h = await (await fetch(`${API_URL}?aksi=kartu&kode=${encodeURIComponent(kode)}`)).json();
       if (!h.ok) throw new Error('kode');
+      if (!Array.isArray(h.kartu)) throw new Error('lama');
       st.kodeAktif = kode;
       $('#gate7').hidden = true;
       $('#vault7').hidden = false;
       renderVault(h);
     } catch (err) {
-      e.textContent = err.message === 'kode' ? 'Kode pengantin salah. Coba lagi.' : 'Tidak bisa terhubung ke server.';
+      e.textContent = err.message === 'kode' ? 'Kode pengantin salah. Coba lagi.'
+        : err.message === 'lama' ? 'Backend Apps Script belum diperbarui. Update Code.gs dan Deploy Versi Baru di Apps Script.'
+        : 'Tidak bisa terhubung ke server.';
       e.hidden = false;
       const inp = $('#kode');
       inp.classList.remove('shake');
